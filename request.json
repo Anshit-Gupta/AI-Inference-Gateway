@@ -1,0 +1,10 @@
+{
+    "model": "lama3.2:3b",
+    "messages": [
+        {
+            "role": "user",
+            "content": "Explain how databases work in detail."
+        }
+    ],
+    "stream": true
+}
