@@ -1,20 +1,44 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/config"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/gateway"
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
 )
 
+func main() {
 
+	cfg, err := config.Load("config.json")
+	if err != nil {
+		log.Fatalf("Error reading config file %q", err)
+	}
 
+	registry := worker.NewRegistry()
 
-func main(){
+	for _, w := range cfg.Workers {
+		var newWorker worker.Worker
+		newWorker.ID = w.ID
+		newWorker.URL = w.URL
+		newWorker.Models = w.Models
+		newWorker.Healthy = true
 
-	http.HandleFunc("/v1/chat/completions",gateway.HandleRequest)
-    err:= http.ListenAndServe(":8080",nil)
-	if err!=nil{
-		log.Fatalf("error starting the server %v",err)
+		err := registry.Register(&newWorker)
+		if err != nil {
+			log.Fatalf("Error registering worker %q", err)
+		}
+
+	}
+
+	fmt.Print(registry.List())
+    gw := gateway.NewGateway(registry)
+	http.HandleFunc("/v1/chat/completions", gw.HandleRequest)
+	port := fmt.Sprintf(":%d", cfg.Port)
+	err = http.ListenAndServe(port, nil)
+	if err != nil {
+		log.Fatalf("error starting the server %v", err)
 	}
 }

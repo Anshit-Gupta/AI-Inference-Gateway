@@ -1,0 +1,10 @@
+{
+    "port": 8080,
+    "workers": [
+        {
+            "id": "worker-1",
+            "url": "http://localhost:11434",
+            "models": ["llama3.2:3b"]
+        }
+    ]
+}
