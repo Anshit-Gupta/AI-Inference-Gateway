@@ -1,10 +1,13 @@
 package gateway
 
 import (
+	"bytes"
+	"encoding/json"
 	"io"
 	"log"
 	"mime"
 	"net/http"
+
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
 )
 
@@ -73,14 +76,57 @@ func removeHopHeaders(headers http.Header) {
 	}
 }
 
+type Request struct{
+   Model string `json:"model"`
+}
+
 var client = &http.Client{}
 
 func (g *Gateway)HandleRequest(w http.ResponseWriter, r *http.Request) {
 
 
-	workers:=g.registry.List()
+	
 
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, workers[0].URL+ "/v1/chat/completions", r.Body)
+	//get the requested model 
+	body,err:=io.ReadAll(r.Body)
+	if err!=nil{
+		log.Printf("Error reading request body: %v", err)
+    http.Error(w, "Failed to read request body", http.StatusBadRequest)
+        return
+	}
+	var newreq Request
+	err=json.Unmarshal(body,&newreq)
+	if err!=nil{
+		http.Error(w, "Invalid JSON request", http.StatusBadRequest)
+		return
+	}
+    
+	//check if model is specified 
+    if newreq.Model == "" {
+    http.Error(w, "Model is required", http.StatusBadRequest)
+    return
+    }
+    
+	//get the worker with required model 
+	newworker,err:=g.registry.Next(newreq.Model)
+     
+
+	if err!=nil{
+		if err==worker.ErrNotFound{
+          http.Error(w,"Model not found",http.StatusNotFound)
+		  return
+		}else{
+			http.Error(w,"Model found is not healthy",http.StatusServiceUnavailable)
+			return
+		}
+	}
+    
+
+	//converting body back to io.reader so it can be passed in new req 
+	result:=bytes.NewReader(body)
+    
+	
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, newworker.URL+ "/v1/chat/completions", result)
 	if err != nil {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return

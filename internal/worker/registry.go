@@ -2,7 +2,9 @@ package worker
 
 import (
 	"fmt"
+	"slices"
 	"sync"
+	"errors"
 )
 
 type Worker struct {
@@ -18,11 +20,15 @@ type Registry struct {
 }
 
 func NewRegistry() *Registry {
-	workerMap := make(map[string]*Worker)
+	workerMap := make(map[string]*Worker) //!!!!!!!!
 	return &Registry{
 		workers: workerMap,
 	}
 }
+
+var ErrNotFound = errors.New("No worker supports the model")
+var ErrNotHealthy=errors.New("Model exists, but no compatible worker is healthy")
+
 
 func (r *Registry) Register(worker *Worker) error { //registry must be a pointer passing by value won't let you mutate the map.
 	if _, exist := r.workers[worker.ID]; exist != false {
@@ -51,4 +57,29 @@ func (r *Registry) List() []*Worker {
 	}
 
 	return list
+}
+
+
+func (r *Registry)Next(model string)(*Worker,error){
+    //getting a healthy worker with model as one it's workers 
+    r.mu.RLock()
+	defer r.mu.RUnlock()
+	modelExists:=false
+	for _, worker := range r.workers {
+		
+			if slices.Contains(worker.Models,model){
+				modelExists=true
+				if worker.Healthy{
+				return worker,nil
+				}
+			}
+		
+	}
+    
+	if modelExists{
+	  return nil,ErrNotHealthy
+	}
+	return nil,ErrNotFound
+
+
 }
