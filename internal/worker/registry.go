@@ -2,6 +2,7 @@ package worker
 
 import (
 	"fmt"
+	"sync"
 )
 
 type Worker struct {
@@ -13,6 +14,7 @@ type Worker struct {
 
 type Registry struct {
 	workers map[string]*Worker //pointer to the worker and not the worker itslef
+	mu sync.RWMutex //each registry should have it's own mutex
 }
 
 func NewRegistry() *Registry {

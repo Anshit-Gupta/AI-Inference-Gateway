@@ -35,6 +35,8 @@ func main() {
 
 	fmt.Print(registry.List())
     gw := gateway.NewGateway(registry)
+
+	go registry.HealthCheck()
 	http.HandleFunc("/v1/chat/completions", gw.HandleRequest)
 	port := fmt.Sprintf(":%d", cfg.Port)
 	err = http.ListenAndServe(port, nil)
