@@ -34,7 +34,7 @@ func main() {
 	}
 
 	fmt.Print(registry.List())
-    gw := gateway.NewGateway(registry)
+	gw := gateway.NewGateway(registry)
 
 	go registry.HealthCheck()
 	http.HandleFunc("/v1/chat/completions", gw.HandleRequest)

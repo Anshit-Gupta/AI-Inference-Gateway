@@ -1,22 +1,23 @@
 package worker
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
-	"errors"
 )
 
 type Worker struct {
-	ID      string
-	URL     string
-	Models  []string
-	Healthy bool
+	ID             string
+	URL            string
+	Models         []string
+	Healthy        bool
+	ActiveRequests int
 }
 
 type Registry struct {
 	workers map[string]*Worker //pointer to the worker and not the worker itslef
-	mu sync.RWMutex //each registry should have it's own mutex
+	mu      sync.RWMutex       //each registry should have it's own mutex
 }
 
 func NewRegistry() *Registry {
@@ -27,8 +28,7 @@ func NewRegistry() *Registry {
 }
 
 var ErrNotFound = errors.New("No worker supports the model")
-var ErrNotHealthy=errors.New("Model exists, but no compatible worker is healthy")
-
+var ErrNotHealthy = errors.New("Model exists, but no compatible worker is healthy")
 
 func (r *Registry) Register(worker *Worker) error { //registry must be a pointer passing by value won't let you mutate the map.
 	if _, exist := r.workers[worker.ID]; exist != false {
@@ -40,8 +40,8 @@ func (r *Registry) Register(worker *Worker) error { //registry must be a pointer
 }
 
 func (r *Registry) Get(id string) (*Worker, bool) {
-	value, exit := r.workers[id]
-	if !exit {
+	value, exsit := r.workers[id]
+	if !exsit {
 		return nil, false
 	}
 
@@ -59,27 +59,48 @@ func (r *Registry) List() []*Worker {
 	return list
 }
 
+func (r *Registry) Next(model string) (*Worker, error) {
+	//getting a healthy worker with model as one it's workers
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	modelExists := false
 
-func (r *Registry)Next(model string)(*Worker,error){
-    //getting a healthy worker with model as one it's workers 
-    r.mu.RLock()
-	defer r.mu.RUnlock()
-	modelExists:=false
+	var bestWorker *Worker
+
 	for _, worker := range r.workers {
-		
-			if slices.Contains(worker.Models,model){
-				modelExists=true
-				if worker.Healthy{
-				return worker,nil
+
+		if slices.Contains(worker.Models, model) {
+			modelExists = true
+			if worker.Healthy {
+				if bestWorker == nil || bestWorker.ActiveRequests > worker.ActiveRequests {
+					bestWorker = worker
 				}
 			}
-		
-	}
-    
-	if modelExists{
-	  return nil,ErrNotHealthy
-	}
-	return nil,ErrNotFound
+		}
 
+	}
+
+	if bestWorker != nil {
+		bestWorker.ActiveRequests++ //increment
+		return bestWorker, nil
+	}
+
+	if modelExists {
+		return nil, ErrNotHealthy
+	}
+	return nil, ErrNotFound
+
+}
+
+// to decrement the active req
+func (r *Registry) Release(id string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	worker, exist := r.workers[id]
+
+	if exist && worker.ActiveRequests > 0 {
+		worker.ActiveRequests--
+	}
 
 }
