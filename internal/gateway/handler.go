@@ -110,15 +110,18 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 		if err == worker.ErrNotFound {
 			http.Error(w, "Model not found", http.StatusNotFound)
 			return
-		} else {
+		} else if err== worker.ErrNotHealthy {
 			http.Error(w, "Model found is not healthy", http.StatusServiceUnavailable)
+			return
+		}else{
+             http.Error(w, "model maximum capacity reached ", http.StatusServiceUnavailable)
 			return
 		}
 	}
 
 	//since next is scusseful and actve req is incremented , we relase regardles of forwarding success/fail
 	defer g.registry.Release(newworker.ID)
-	
+
 	//converting body back to io.reader so it can be passed in new req
 	result := bytes.NewReader(body)
 

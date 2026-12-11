@@ -3,9 +3,9 @@ package worker
 import (
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"sync"
-	"log"
 )
 
 type Worker struct {
@@ -14,6 +14,7 @@ type Worker struct {
 	Models         []string
 	Healthy        bool
 	ActiveRequests int
+	Capacity       int
 }
 
 type Registry struct {
@@ -30,6 +31,7 @@ func NewRegistry() *Registry {
 
 var ErrNotFound = errors.New("No worker supports the model")
 var ErrNotHealthy = errors.New("Model exists, but no compatible worker is healthy")
+var ErrAtCapacity = errors.New("All compatible healthy workers are busy")
 
 func (r *Registry) Register(worker *Worker) error { //registry must be a pointer passing by value won't let you mutate the map.
 	if _, exist := r.workers[worker.ID]; exist != false {
@@ -65,6 +67,7 @@ func (r *Registry) Next(model string) (*Worker, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	modelExists := false
+	healthyWorkerExists := false
 
 	var bestWorker *Worker
 
@@ -73,9 +76,15 @@ func (r *Registry) Next(model string) (*Worker, error) {
 		if slices.Contains(worker.Models, model) {
 			modelExists = true
 			if worker.Healthy {
-				if bestWorker == nil || bestWorker.ActiveRequests > worker.ActiveRequests {
-					bestWorker = worker
+				healthyWorkerExists = true
+				if worker.ActiveRequests < worker.Capacity {
+					if bestWorker == nil || bestWorker.ActiveRequests > worker.ActiveRequests {
+
+						bestWorker = worker
+
+					}
 				}
+
 			}
 		}
 
@@ -84,10 +93,12 @@ func (r *Registry) Next(model string) (*Worker, error) {
 	if bestWorker != nil {
 		bestWorker.ActiveRequests++ //increment
 		log.Printf("[ACQUIRE] %s | Active: %d",
-    bestWorker.ID, bestWorker.ActiveRequests)
+			bestWorker.ID, bestWorker.ActiveRequests)
 		return bestWorker, nil
 	}
-
+	if modelExists && healthyWorkerExists {
+		return nil, ErrAtCapacity
+	}
 	if modelExists {
 		return nil, ErrNotHealthy
 	}
@@ -104,9 +115,8 @@ func (r *Registry) Release(id string) {
 
 	if exist && worker.ActiveRequests > 0 {
 		worker.ActiveRequests--
+		log.Printf("[RELEASE] %s | Active: %d",
+			worker.ID, worker.ActiveRequests)
 	}
-
-	log.Printf("[RELEASE] %s | Active: %d",
-            worker.ID, worker.ActiveRequests)
 
 }

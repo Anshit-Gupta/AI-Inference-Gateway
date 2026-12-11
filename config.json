@@ -4,17 +4,20 @@
         {
             "id": "worker-1",
             "url": "http://localhost:8081",
-            "models": ["llama3.2:3b"]
+            "models": ["llama3.2:3b"],
+            "capacity":1
         },
         {
             "id": "worker-2",
             "url": "http://localhost:8082",
-            "models": ["llama3.2:3b"]
+            "models": ["llama3.2:3b"],
+            "capacity":1
         },
         {
             "id": "worker-3",
             "url": "http://localhost:8083",
-            "models": ["llama3.2:3b"]
+            "models": ["llama3.2:3b"],
+            "capacity":1
         }
     ]
 }

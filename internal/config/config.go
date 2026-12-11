@@ -10,6 +10,7 @@ type WorkerConfig struct {
 	ID     string   `json:"id"`
 	URL    string   `json:"url"`
 	Models []string `json:"models"`
+	Capacity int   `json:"capacity"`
 }
 
 type Config struct {
