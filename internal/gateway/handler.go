@@ -118,7 +118,7 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 
 	//since next is scusseful and actve req is incremented , we relase regardles of forwarding success/fail
 	defer g.registry.Release(newworker.ID)
-
+	
 	//converting body back to io.reader so it can be passed in new req
 	result := bytes.NewReader(body)
 

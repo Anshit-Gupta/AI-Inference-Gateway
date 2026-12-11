@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"log"
 )
 
 type Worker struct {
@@ -82,6 +83,8 @@ func (r *Registry) Next(model string) (*Worker, error) {
 
 	if bestWorker != nil {
 		bestWorker.ActiveRequests++ //increment
+		log.Printf("[ACQUIRE] %s | Active: %d",
+    bestWorker.ID, bestWorker.ActiveRequests)
 		return bestWorker, nil
 	}
 
@@ -102,5 +105,8 @@ func (r *Registry) Release(id string) {
 	if exist && worker.ActiveRequests > 0 {
 		worker.ActiveRequests--
 	}
+
+	log.Printf("[RELEASE] %s | Active: %d",
+            worker.ID, worker.ActiveRequests)
 
 }

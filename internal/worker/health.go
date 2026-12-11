@@ -25,7 +25,7 @@ func (r *Registry) checkWorkers() {
 
 		healthy := err == nil && resp.StatusCode == http.StatusOK
 
-		log.Printf("[HEALTH] Backend: %s | Healthy: %t | Error: %v",
+		log.Printf("[HEALTH] worker: %s | Healthy: %t | Error: %v",
 			W.URL, healthy, err)
 
 		r.mu.Lock()

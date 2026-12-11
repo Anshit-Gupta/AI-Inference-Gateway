@@ -3,7 +3,17 @@
     "workers": [
         {
             "id": "worker-1",
-            "url": "http://localhost:11434",
+            "url": "http://localhost:8081",
+            "models": ["llama3.2:3b"]
+        },
+        {
+            "id": "worker-2",
+            "url": "http://localhost:8082",
+            "models": ["llama3.2:3b"]
+        },
+        {
+            "id": "worker-3",
+            "url": "http://localhost:8083",
             "models": ["llama3.2:3b"]
         }
     ]
