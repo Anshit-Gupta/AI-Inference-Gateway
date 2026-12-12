@@ -2,11 +2,13 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log"
 	"mime"
 	"net/http"
+	"time"
 
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
 )
@@ -103,23 +105,42 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//get the worker with required model
-	newworker, err := g.registry.Next(newreq.Model)
+	waitCtx, cancel := context.WithTimeout(
+		r.Context(),
+		10*time.Second,
+	)
+
+	newworker, err := g.registry.Acquire(waitCtx, newreq.Model)
+	cancel()
 
 	if err != nil {
-		if err == worker.ErrNotFound {
-			http.Error(w, "Model not found", http.StatusNotFound)
-			return
-		} else if err== worker.ErrNotHealthy {
-			http.Error(w, "Model found is not healthy", http.StatusServiceUnavailable)
-			return
-		}else{
-             http.Error(w, "model maximum capacity reached ", http.StatusServiceUnavailable)
+
+		if r.Context().Err() != nil {
 			return
 		}
+
+		switch err {
+		case worker.ErrNotFound:
+			http.Error(w, "Model not found",
+				http.StatusNotFound)
+
+		case worker.ErrNotHealthy:
+			http.Error(w, "No healthy workers available",
+				http.StatusServiceUnavailable)
+
+		case context.DeadlineExceeded:
+			http.Error(w, "Worker waiting timeout",
+				http.StatusServiceUnavailable)
+
+		default:
+			log.Printf("Worker acquisition error: %v", err)
+			http.Error(w, "Internal server error",
+				http.StatusInternalServerError)
+		}
+
+		return
 	}
 
-	//since next is scusseful and actve req is incremented , we relase regardles of forwarding success/fail
 	defer g.registry.Release(newworker.ID)
 
 	//converting body back to io.reader so it can be passed in new req

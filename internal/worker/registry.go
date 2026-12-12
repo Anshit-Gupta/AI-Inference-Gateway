@@ -20,12 +20,14 @@ type Worker struct {
 type Registry struct {
 	workers map[string]*Worker //pointer to the worker and not the worker itslef
 	mu      sync.RWMutex       //each registry should have it's own mutex
+	notify  chan struct{}
 }
 
 func NewRegistry() *Registry {
 	workerMap := make(map[string]*Worker) //!!!!!!!!
 	return &Registry{
 		workers: workerMap,
+		notify:  make(chan struct{}),
 	}
 }
 
@@ -62,7 +64,7 @@ func (r *Registry) List() []*Worker {
 	return list
 }
 
-func (r *Registry) Next(model string) (*Worker, error) {
+func (r *Registry) Next(model string) (*Worker, <-chan struct{}, error) {
 	//getting a healthy worker with model as one it's workers
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -94,15 +96,15 @@ func (r *Registry) Next(model string) (*Worker, error) {
 		bestWorker.ActiveRequests++ //increment
 		log.Printf("[ACQUIRE] %s | Active: %d",
 			bestWorker.ID, bestWorker.ActiveRequests)
-		return bestWorker, nil
+		return bestWorker, nil, nil
 	}
 	if modelExists && healthyWorkerExists {
-		return nil, ErrAtCapacity
+		return nil, r.notify, ErrAtCapacity //notification needed only when there is chance of waiting
 	}
 	if modelExists {
-		return nil, ErrNotHealthy
+		return nil, nil, ErrNotHealthy
 	}
-	return nil, ErrNotFound
+	return nil, nil, ErrNotFound
 
 }
 
@@ -115,6 +117,11 @@ func (r *Registry) Release(id string) {
 
 	if exist && worker.ActiveRequests > 0 {
 		worker.ActiveRequests--
+
+		//worker is availabe
+		close(r.notify)                //close the chan to awake all waiting goroutines
+		r.notify = make(chan struct{}) //create a new one for subsequent waiting operations.
+
 		log.Printf("[RELEASE] %s | Active: %d",
 			worker.ID, worker.ActiveRequests)
 	}

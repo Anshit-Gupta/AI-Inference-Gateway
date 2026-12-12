@@ -25,7 +25,7 @@ func main() {
 		newWorker.URL = w.URL
 		newWorker.Models = w.Models
 		newWorker.Healthy = true
-		newWorker.Capacity=w.Capacity
+		newWorker.Capacity = w.Capacity
 
 		err := registry.Register(&newWorker)
 		if err != nil {
