@@ -131,7 +131,9 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 		case context.DeadlineExceeded:
 			http.Error(w, "Worker waiting timeout",
 				http.StatusServiceUnavailable)
-
+		case worker.ErrQueueFull:
+			http.Error(w, "Waiting queue is full",
+				http.StatusServiceUnavailable)
 		default:
 			log.Printf("Worker acquisition error: %v", err)
 			http.Error(w, "Internal server error",

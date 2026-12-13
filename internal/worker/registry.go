@@ -18,22 +18,26 @@ type Worker struct {
 }
 
 type Registry struct {
-	workers map[string]*Worker //pointer to the worker and not the worker itslef
-	mu      sync.RWMutex       //each registry should have it's own mutex
-	notify  chan struct{}
+	workers         map[string]*Worker //pointer to the worker and not the worker itslef
+	mu              sync.RWMutex       //each registry should have it's own mutex
+	notify          chan struct{}
+	waitingRequests int
+	maxWaiting      int
 }
 
 func NewRegistry() *Registry {
 	workerMap := make(map[string]*Worker) //!!!!!!!!
 	return &Registry{
-		workers: workerMap,
-		notify:  make(chan struct{}),
+		workers:    workerMap,
+		notify:     make(chan struct{}),
+		maxWaiting: 10,
 	}
 }
 
 var ErrNotFound = errors.New("No worker supports the model")
 var ErrNotHealthy = errors.New("Model exists, but no compatible worker is healthy")
 var ErrAtCapacity = errors.New("All compatible healthy workers are busy")
+var ErrQueueFull = errors.New("Request Queue limit reached, try again later")
 
 func (r *Registry) Register(worker *Worker) error { //registry must be a pointer passing by value won't let you mutate the map.
 	if _, exist := r.workers[worker.ID]; exist != false {
