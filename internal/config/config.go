@@ -13,9 +13,15 @@ type WorkerConfig struct {
 	Capacity int      `json:"capacity"`
 }
 
+type RateLimitConfig struct {
+    Capacity   int     `json:"capacity"`
+    RefillRate float64 `json:"refill_rate"`
+}
+
 type Config struct {
-	Port    int            `json:"port"`
-	Workers []WorkerConfig `json:"workers"`
+    Port      int             `json:"port"`
+    Workers   []WorkerConfig  `json:"workers"`
+    RateLimit RateLimitConfig `json:"rate_limit"`
 }
 
 func Load(path string) (*Config, error) {

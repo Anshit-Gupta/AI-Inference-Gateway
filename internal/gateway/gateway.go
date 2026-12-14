@@ -1,0 +1,59 @@
+package gateway
+
+import (
+	"log"
+	"net/http"
+
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/ratelimit"
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
+)
+
+type Gateway struct {
+	registry *worker.Registry
+	limiter  *ratelimit.TokenBucket
+}
+
+func NewGateway(
+	registry *worker.Registry,
+	limiter *ratelimit.TokenBucket,
+) *Gateway {
+	return &Gateway{
+		registry: registry,
+		limiter:  limiter,
+	}
+}
+
+func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
+
+	// Parse and validate request
+	req, body, err := parseRequest(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Reserve token budget
+	_, ok := g.reserveTokens(w, req)
+	if !ok {
+		return
+	}
+
+	// Acquire worker
+	selectedWorker, ok := g.acquireWorker(w, r, req.Model)
+	if !ok {
+		return
+	}
+	defer g.registry.Release(selectedWorker.ID)
+
+	// Forward request
+	resp, err := forwardRequest(r, body, selectedWorker.URL)
+	if err != nil {
+		log.Printf("Forwarding error: %v", err)
+		http.Error(w, "Bad Gateway", http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	// Return response
+	writeResponse(w, resp)
+}

@@ -19,5 +19,9 @@
             "models": ["llama3.2:3b"],
             "capacity":1
         }
-    ]
+    ],
+    "rate_limit": {
+    "capacity": 6000,
+    "refill_rate": 100
+    }
 }

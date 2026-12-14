@@ -7,6 +7,7 @@ import (
 
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/config"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/gateway"
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/ratelimit"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
 )
 
@@ -35,7 +36,12 @@ func main() {
 	}
 
 	fmt.Print(registry.List())
-	gw := gateway.NewGateway(registry)
+
+	limiter, err := ratelimit.NewTokenBucket(cfg.RateLimit.Capacity, cfg.RateLimit.RefillRate)
+	if err != nil {
+		log.Fatalf("error creating a bucket : %v", err)
+	}
+	gw := gateway.NewGateway(registry, limiter)
 
 	go registry.HealthCheck()
 	http.HandleFunc("/v1/chat/completions", gw.HandleRequest)
