@@ -33,7 +33,7 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Reserve token budget
-	_, ok := g.reserveTokens(w, req)
+	reservedTokens, ok := g.reserveTokens(w, req)
 	if !ok {
 		return
 	}
@@ -41,6 +41,8 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	// Acquire worker
 	selectedWorker, ok := g.acquireWorker(w, r, req.Model)
 	if !ok {
+		//since the worker acquring failed we refund the tokens
+		g.limiter.Refund(reservedTokens)
 		return
 	}
 	defer g.registry.Release(selectedWorker.ID)
@@ -54,6 +56,18 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	defer resp.Body.Close()
 
-	// Return response
-	writeResponse(w, resp)
-}
+	// Return response and obtain actual usage
+	actualTokens, hasUsage := writeResponse(w, resp)
+
+	// Reconcile token budget
+	if hasUsage {
+		g.limiter.Reconcile(reservedTokens, actualTokens)
+
+		log.Printf(
+			"[TOKENS] Reserved: %d | Actual: %d | Adjustment: %d",
+			reservedTokens,
+			actualTokens,
+			reservedTokens-actualTokens,
+		)
+	}
+} //write response ??

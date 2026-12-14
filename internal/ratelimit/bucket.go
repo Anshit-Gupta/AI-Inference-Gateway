@@ -56,3 +56,53 @@ func (b *TokenBucket) Allow(cost int) bool {
 	return true
 
 }
+
+func (b *TokenBucket) Refund(tokens int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if tokens <= 0 {
+		return
+	}
+
+	now := time.Now()
+	elapsed := now.Sub(b.lastUpdated).Seconds()
+
+	replenishedtToken := elapsed * b.refillrate
+
+	b.available = min(
+		b.available+replenishedtToken+float64(tokens),
+		float64(b.capacity),
+	)
+
+	b.lastUpdated = now
+
+}
+
+func (b *TokenBucket) Reconcile(reserved, actual int) {
+	if reserved <= 0 || actual < 0 {
+		return
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	now := time.Now()
+	elapsed := now.Sub(b.lastUpdated).Seconds()
+
+	replenishedTokens := elapsed * b.refillrate
+
+	b.available = min(
+		b.available+replenishedTokens,
+		float64(b.capacity),
+	)
+
+	difference := reserved - actual
+
+	b.available = min(
+		b.available+float64(difference),
+		float64(b.capacity),
+	)
+
+	b.lastUpdated = now
+}

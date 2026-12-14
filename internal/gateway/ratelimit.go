@@ -1,4 +1,4 @@
-//Token estimation, reservation and reconciliation
+// Token estimation, reservation and reconciliation
 package gateway
 
 import (
@@ -13,8 +13,8 @@ func (g *Gateway) reserveTokens(w http.ResponseWriter, req Request) (int, bool) 
 		contents = append(contents, message.Content)
 	}
 
-	reservedTokens, err := ratelimit.EstimateTokens(
-		contents, req.MaxTokens,
+	reservedTokens, err := ratelimit.EstimateTokens( //get the estimate token
+		contents, *req.MaxTokens,
 	)
 
 	if err != nil {
@@ -22,7 +22,7 @@ func (g *Gateway) reserveTokens(w http.ResponseWriter, req Request) (int, bool) 
 		return 0, false
 	}
 
-	if !g.limiter.Allow(reservedTokens) {
+	if !g.limiter.Allow(reservedTokens) { //actually checking
 		http.Error(w, "Token budget exceeded", http.StatusTooManyRequests)
 		return 0, false
 	}

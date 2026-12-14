@@ -1,4 +1,4 @@
-//Worker acquisition and scheduling errorspackage gateway
+// Worker acquisition and scheduling errorspackage gateway
 package gateway
 
 import (

@@ -36,5 +36,30 @@ func parseRequest(r *http.Request) (Request, []byte, error) {
 		return req, nil, errors.New("model is required")
 	}
 
+	//checking if req contains max_token, if not we add the defualt
+
+	if req.MaxTokens == nil {
+		defaultTokens := 512
+		req.MaxTokens = &defaultTokens
+
+		var payload map[string]json.RawMessage
+
+		if err = json.Unmarshal(body, &payload); err != nil {
+			return req, nil, errors.New("invalid JSON request")
+		}
+		payload["max_tokens"], err = json.Marshal(defaultTokens)
+		if err != nil {
+			return req, nil, err
+		}
+
+		if body, err = json.Marshal(payload); err != nil {
+			return req, nil, errors.New("Error marshalling")
+		}
+	}
+
+	if *req.MaxTokens <= 0 {
+		return req, nil, errors.New("max_tokens must be positive")
+	}
+
 	return req, body, nil
 }
