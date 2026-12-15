@@ -92,3 +92,81 @@ func TestConcurrentRequests(t *testing.T) {
 		t.Fatalf("expected 10 accepted requests, got %d", accepted)
 	}
 }
+
+// verifies that the entire reservation becomes available again after a refund
+func TestRefund(t *testing.T) {
+	b, _ := NewTokenBucket(1000, 0.001)
+
+	if !b.Allow(800) {
+		t.Fatal("initial reservation failed")
+	}
+
+	b.Refund(800)
+
+	if !b.Allow(1000) {
+		t.Fatal("full refund failed")
+	}
+}
+
+// Reconciliation - unused token
+func TestReconcileRefund(t *testing.T) {
+	b, _ := NewTokenBucket(1000, 0.001)
+
+	if !b.Allow(800) {
+		t.Fatal("initial reservation failed")
+	}
+
+	b.Reconcile(800, 300)
+
+	if !b.Allow(700) {
+		t.Fatal("unused tokens were not refunded")
+	}
+
+	if b.Allow(1) {
+		t.Fatal("bucket allowed excess consumption")
+	}
+}
+
+// Reconciliation - additional changes
+func TestReconcileAdditionalCharge(t *testing.T) {
+	b, _ := NewTokenBucket(1000, 0.001)
+
+	if !b.Allow(600) {
+		t.Fatal("initial reservation failed")
+	}
+
+	b.Reconcile(600, 900)
+
+	if b.Allow(101) {
+		t.Fatal("additional charge was not deducted")
+	}
+
+	if !b.Allow(100) {
+		t.Fatal("remaining balance should be sufficient")
+	}
+}
+
+// token debt
+func TestTokenDebt(t *testing.T) {
+	b, _ := NewTokenBucket(1000, 0.001)
+
+	if !b.Allow(900) {
+		t.Fatal("initial reservation failed")
+	}
+
+	b.Reconcile(900, 1200)
+
+	if b.available >= 0 {
+		t.Fatal("expected negative token balance")
+	}
+
+	if b.Allow(1) {
+		t.Fatal("request admitted despite token debt")
+	}
+
+	b.Refund(300)
+
+	if !b.Allow(100) {
+		t.Fatal("bucket did not recover from debt")
+	}
+}

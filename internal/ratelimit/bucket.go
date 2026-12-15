@@ -2,6 +2,7 @@ package ratelimit
 
 import (
 	"fmt"
+	"log"
 	"sync"
 	"time"
 )
@@ -76,6 +77,12 @@ func (b *TokenBucket) Refund(tokens int) {
 	)
 
 	b.lastUpdated = now
+
+	log.Printf(
+		"[REFUND] Refunded: %d | Available: %.2f",
+		tokens,
+		b.available,
+	)
 
 }
 
