@@ -289,17 +289,7 @@ go test -race ./...
 - [ ] TTFT, token throughput and controlled streaming benchmarks
 - [ ] Explore prefix-aware routing
 
-## Current limitations
 
-- Token estimation uses a character-based heuristic rather than a model-specific tokenizer.
-- The token budget is global; per-client authentication and quotas are not implemented.
-- Streaming responses retain their estimated reservation; actual streaming usage is not reconciled.
-- Non-streaming responses are buffered in memory for usage extraction, without an explicit response-size limit.
-- Health checks verify Ollama server availability, not individual model readiness.
-- Worker definitions are loaded from static configuration; scheduling uses request counts rather than GPU memory or token workload estimates.
-- The gateway implements the chat completions endpoint, not the entire OpenAI API, and is not production-hardened.
-
----
 
 <div align="center">
 
