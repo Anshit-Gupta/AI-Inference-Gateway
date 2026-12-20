@@ -2,13 +2,15 @@ package cache
 
 import (
 	"bytes"
+	
 	"sync"
 	"time"
 )
 
 type Cache struct{
 	 cacheMap  map[[32]byte]Entry
-	 mu sync.RWMutex
+	 mu sync.Mutex
+	 ttl time.Duration
 }
 
 type Entry struct{
@@ -16,28 +18,37 @@ type Entry struct{
 	expiresAt time.Time
 }
 
-func NewCache()*Cache{
+func NewCache(ttl time.Duration)*Cache{
 	 
       return &Cache{
-		cacheMap:make(map[[32]byte][]byte),
+		cacheMap:make(map[[32]byte]Entry),
+		ttl: ttl,
 	  }
 }
 
 
 func (c *Cache) Get(key [32]byte) ([]byte, bool){
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	 value,exists:=c.cacheMap[key]
 	if exists==false{
-		return nil,false
+		return bytes.Clone(value.response),false
 	}
 
-	return bytes.Clone(value), true
+	if value.expiresAt.Before(time.Now()) || value.expiresAt.Equal(time.Now()) {
+	 delete(c.cacheMap,key)
+       return bytes.Clone(value.response),false
+	}
+
+	return bytes.Clone(value.response), true
 }
 
 
 func (c *Cache) Set(key [32]byte, response []byte){
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.cacheMap[key] = bytes.Clone(response)
+	var entry Entry
+	entry.response=bytes.Clone(response)
+	entry.expiresAt=time.Now().Add(c.ttl)
+	c.cacheMap[key] = entry
 }
