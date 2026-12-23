@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/cache"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/config"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/gateway"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/ratelimit"
@@ -32,19 +34,37 @@ func main() {
 		if err != nil {
 			log.Fatalf("Error registering worker %q", err)
 		}
-
 	}
 
 	fmt.Print(registry.List())
 
-	limiter, err := ratelimit.NewTokenBucket(cfg.RateLimit.Capacity, cfg.RateLimit.RefillRate)
+	limiter, err := ratelimit.NewTokenBucket(
+		cfg.RateLimit.Capacity,
+		cfg.RateLimit.RefillRate,
+	)
 	if err != nil {
 		log.Fatalf("error creating a bucket : %v", err)
 	}
-	gw := gateway.NewGateway(registry, limiter)
+
+	// Initialize response cache if enabled.
+	var responseCache *cache.Cache
+
+	if cfg.Cache.Enabled {
+		responseCache, err = cache.NewCache(
+			time.Duration(cfg.Cache.TTLSeconds)*time.Second,
+			cfg.Cache.MaxEntries,
+			cfg.Cache.MaxResponseBytes,
+		)
+		if err != nil {
+			log.Fatalf("error creating cache: %v", err)
+		}
+	}
+
+	gw := gateway.NewGateway(registry, limiter, responseCache)
 
 	go registry.HealthCheck()
 	http.HandleFunc("/v1/chat/completions", gw.HandleRequest)
+
 	port := fmt.Sprintf(":%d", cfg.Port)
 	err = http.ListenAndServe(port, nil)
 	if err != nil {

@@ -17,11 +17,18 @@ type RateLimitConfig struct {
 	Capacity   int     `json:"capacity"`
 	RefillRate float64 `json:"refill_rate"`
 }
+type CacheConfig struct {
+	Enabled          bool `json:"enabled"`
+	TTLSeconds       int  `json:"ttl_seconds"`
+	MaxEntries       int  `json:"max_entries"`
+	MaxResponseBytes int  `json:"max_response_bytes"`
+}
 
 type Config struct {
 	Port      int             `json:"port"`
 	Workers   []WorkerConfig  `json:"workers"`
 	RateLimit RateLimitConfig `json:"rate_limit"`
+	Cache     CacheConfig     `json:"cache`
 }
 
 func Load(path string) (*Config, error) {

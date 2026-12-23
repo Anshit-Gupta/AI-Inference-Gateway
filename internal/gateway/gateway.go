@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/cache"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/ratelimit"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
 )
@@ -11,15 +12,18 @@ import (
 type Gateway struct {
 	registry *worker.Registry
 	limiter  *ratelimit.TokenBucket
+	cache    *cache.Cache
 }
 
 func NewGateway(
 	registry *worker.Registry,
 	limiter *ratelimit.TokenBucket,
+	cache *cache.Cache,
 ) *Gateway {
 	return &Gateway{
 		registry: registry,
 		limiter:  limiter,
+		cache:    cache,
 	}
 }
 

@@ -11,5 +11,11 @@
     "rate_limit": {
         "capacity": 1000,
         "refill_rate": 1
-    }
+    },
+    "cache": {
+    "enabled": true,
+    "ttl_seconds": 300,
+    "max_entries": 1000,
+    "max_response_bytes": 65536
+   }
 }
