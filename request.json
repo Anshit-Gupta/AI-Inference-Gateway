@@ -3,9 +3,9 @@
     "messages": [
         {
             "role": "user",
-            "content": "Explain how databases work."
+            "content": "Explain how redis work."
         }
     ],
     "max_tokens": 100,
-    "stream": true
+    "stream": false
 }
