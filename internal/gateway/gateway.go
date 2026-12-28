@@ -2,12 +2,12 @@ package gateway
 
 import (
 	"crypto/sha256"
-	"log"
-	"net/http"
-    "mime"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/cache"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/ratelimit"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
+	"log"
+	"mime"
+	"net/http"
 )
 
 type Gateway struct {
@@ -37,14 +37,16 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//cache 
-	eligible :=g.cacheEligible(r,req)
-	if eligible==true{
+	prefixKey, hasPrefix := generatePrefixKey(req)
+
+	//cache
+	eligible := g.cacheEligible(r, req)
+	if eligible == true {
 		//cache hit
-		if cacheHit :=g.serveCachedResponse(w,body);cacheHit==true{
+		if cacheHit := g.serveCachedResponse(w, body); cacheHit == true {
 			return
 		}
-		
+
 	}
 
 	// Reserve token budget
@@ -72,19 +74,19 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	defer resp.Body.Close()
 
 	// Return response and obtain actual usage
-	responseBody,actualTokens, hasUsage := writeResponse(w, resp)
+	responseBody, actualTokens, hasUsage := writeResponse(w, resp)
 
 	//cache the response if eligible
 
-	if eligible{
+	if eligible {
 		//we cachee only succesful http reponses
-        contentType := resp.Header.Get("Content-Type")
-        mediaType,_,_:=mime.ParseMediaType(contentType)
-		if resp.StatusCode==200 && mediaType=="application/json"{
-           key:=sha256.Sum256(body)
-	       g.cache.Set(key,responseBody)
+		contentType := resp.Header.Get("Content-Type")
+		mediaType, _, _ := mime.ParseMediaType(contentType)
+		if resp.StatusCode == 200 && mediaType == "application/json" {
+			key := sha256.Sum256(body)
+			g.cache.Set(key, responseBody)
 		}
-       
+
 	}
 
 	// Reconcile token budget

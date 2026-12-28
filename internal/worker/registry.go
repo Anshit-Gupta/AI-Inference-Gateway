@@ -23,6 +23,7 @@ type Registry struct {
 	notify          chan struct{}
 	waitingRequests int
 	maxWaiting      int
+	prefixMap  map[[32]byte]string
 }
 
 func NewRegistry() *Registry {
@@ -31,6 +32,7 @@ func NewRegistry() *Registry {
 		workers:    workerMap,
 		notify:     make(chan struct{}),
 		maxWaiting: 10,
+		prefixMap: make(map[[32]byte]string),
 	}
 }
 

@@ -18,7 +18,7 @@ type Request struct {
 	Model     string    `json:"model"`
 	Messages  []Message `json:"messages"`
 	MaxTokens *int      `json:"max_tokens"`
-	Stream 	  bool 		`json:"stream"`
+	Stream    bool      `json:"stream"`
 }
 
 func parseRequest(r *http.Request) (Request, []byte, error) {

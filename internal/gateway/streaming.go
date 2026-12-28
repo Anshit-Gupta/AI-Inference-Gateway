@@ -9,7 +9,7 @@ import (
 	"net/http"
 )
 
-func writeResponse(w http.ResponseWriter, resp *http.Response) ([]byte,int, bool) { //response body for caching
+func writeResponse(w http.ResponseWriter, resp *http.Response) ([]byte, int, bool) { //response body for caching
 
 	contentType := resp.Header.Get("Content-Type")
 	mediaType, _, _ := mime.ParseMediaType(contentType)
@@ -23,7 +23,7 @@ func writeResponse(w http.ResponseWriter, resp *http.Response) ([]byte,int, bool
 
 		streamResponse(w, resp.Body)
 
-		return nil,0, false
+		return nil, 0, false
 	}
 
 	// Non-streaming response  changed from io.copy to read as we need to inspect the response body for usage
@@ -31,7 +31,7 @@ func writeResponse(w http.ResponseWriter, resp *http.Response) ([]byte,int, bool
 	if err != nil {
 		log.Printf("Error reading response: %v", err)
 		http.Error(w, "Bad Gateway", http.StatusBadGateway)
-		return nil,0, false
+		return nil, 0, false
 	}
 
 	copyHeaders(w.Header(), resp.Header)
@@ -45,10 +45,10 @@ func writeResponse(w http.ResponseWriter, resp *http.Response) ([]byte,int, bool
 	//Reconciliation
 	actualTokens, err := extractUsage(body)
 	if err != nil {
-		return body,0, false
+		return body, 0, false
 	}
 
-	return body,actualTokens, true
+	return body, actualTokens, true
 }
 
 func streamResponse(w http.ResponseWriter, body io.Reader) {
