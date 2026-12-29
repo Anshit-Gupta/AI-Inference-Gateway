@@ -28,11 +28,8 @@ Built with Go's standard library and Ollama as the initial inference backend.
 ## Architecture
 
 <div align="center">
-
-  <img src="./achitecture.png" alt="AI Inference Gateway System Architecture" width="100%" />
-
-</div>``
-
+  <img src="./architecture.png" alt="AI Inference Gateway System Architecture" width="100%" />
+</div>
 ## Features
 
 ### Routing & Scheduling
