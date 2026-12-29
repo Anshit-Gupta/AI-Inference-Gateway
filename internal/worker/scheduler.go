@@ -2,14 +2,14 @@ package worker
 
 import "context"
 
-func (r *Registry) Acquire(ctx context.Context, model string , prefixKey *[32]byte) (*Worker, error) {
+func (r *Registry) Acquire(ctx context.Context, model string, prefixKey *[32]byte) (*Worker, error) {
 	isWaiting := false
 	for {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 
-		selectedWorker, notify, err := r.Next(model,prefixKey)
+		selectedWorker, notify, err := r.Next(model, prefixKey)
 
 		if err == nil {
 			if ctx.Err() != nil {

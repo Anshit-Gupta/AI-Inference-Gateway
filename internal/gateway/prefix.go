@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 )
 
-//identify whether a request contains a usable prefix and generate its hash
+// identify whether a request contains a usable prefix and generate its hash
 func generatePrefixKey(req Request) ([32]byte, bool) {
 	if len(req.Messages) == 0 || req.Messages[0].Role != "system" {
 		return [32]byte{}, false

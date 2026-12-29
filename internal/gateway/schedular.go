@@ -11,7 +11,7 @@ import (
 )
 
 func (g *Gateway) acquireWorker(
-	w http.ResponseWriter, r *http.Request, model string,prefixKey *[32]byte,
+	w http.ResponseWriter, r *http.Request, model string, prefixKey *[32]byte,
 ) (*worker.Worker, bool) {
 
 	waitCtx, cancel := context.WithTimeout(
@@ -19,7 +19,7 @@ func (g *Gateway) acquireWorker(
 	)
 	defer cancel()
 
-	selectedWorker, err := g.registry.Acquire(waitCtx, model,prefixKey)
+	selectedWorker, err := g.registry.Acquire(waitCtx, model, prefixKey)
 
 	if err == nil {
 		return selectedWorker, true

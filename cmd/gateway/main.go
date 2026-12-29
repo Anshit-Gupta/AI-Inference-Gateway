@@ -9,6 +9,7 @@ import (
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/cache"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/config"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/gateway"
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/metrics"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/ratelimit"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
 )
@@ -60,7 +61,8 @@ func main() {
 		}
 	}
 
-	gw := gateway.NewGateway(registry, limiter, responseCache)
+	m := metrics.NewMetrics()
+	gw := gateway.NewGateway(registry, limiter, responseCache, m)
 
 	go registry.HealthCheck()
 	http.HandleFunc("/v1/chat/completions", gw.HandleRequest)

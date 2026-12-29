@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-//check eligibility
+// check eligibility
 func (g *Gateway) cacheEligible(r *http.Request, req Request) bool {
 
 	if g.cache == nil {
