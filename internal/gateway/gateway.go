@@ -38,6 +38,12 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prefixKey, hasPrefix := generatePrefixKey(req)
+   //since we are passing *prefix , in case it does not exist we have to create it     
+	var prefix *[32]byte
+
+if hasPrefix {
+    prefix = &prefixKey
+}
 
 	//cache
 	eligible := g.cacheEligible(r, req)
@@ -56,7 +62,7 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Acquire worker
-	selectedWorker, ok := g.acquireWorker(w, r, req.Model)
+	selectedWorker, ok := g.acquireWorker(w, r, req.Model,prefix)
 	if !ok {
 		//since the worker acquring failed we refund the tokens
 		g.limiter.Refund(reservedTokens)
@@ -99,5 +105,10 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 			actualTokens,
 			reservedTokens-actualTokens,
 		)
+	}
+    
+	//Recording prefix affinity 
+	if hasPrefix && resp.StatusCode==http.StatusOK{
+		g.registry.SetAffinity(prefixKey,selectedWorker.ID)
 	}
 } //write response ??

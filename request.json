@@ -2,8 +2,12 @@
     "model": "llama3.2:3b",
     "messages": [
         {
+            "role": "system",
+            "content": "You are an expert backend engineer."
+        },
+        {
             "role": "user",
-            "content": "Explain how redis work."
+            "content": "Explain how x works."
         }
     ],
     "max_tokens": 100,

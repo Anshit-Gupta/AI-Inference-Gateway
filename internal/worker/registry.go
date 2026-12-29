@@ -70,15 +70,32 @@ func (r *Registry) List() []*Worker {
 	return list
 }
 
-func (r *Registry) Next(model string) (*Worker, <-chan struct{}, error) {
+func (r *Registry) Next(model string,prefixKey *[32]byte) (*Worker, <-chan struct{}, error) {
 	//getting a healthy worker with model as one it's workers
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	modelExists := false
 	healthyWorkerExists := false
 
-	var bestWorker *Worker
+	//check if there is any prefix key 
+	if prefixKey!=nil{
+       id,exists:=r.prefixMap[*prefixKey]
+	if exists{
+		w,e:=r.workers[id]
+		
+			if e && w.Healthy==true && slices.Contains(w.Models, model)&& w.Capacity>w.ActiveRequests{
+				w.ActiveRequests++
+				log.Printf("[ACQUIRE] %s | Active: %d | Prefix affinity",
+    w.ID, w.ActiveRequests)
+				return w,nil,nil
+			}
+		
+	}
+	}
+	
 
+	var bestWorker *Worker
+    
 	for _, worker := range r.workers {
 
 		if slices.Contains(worker.Models, model) {
