@@ -27,27 +27,11 @@ Built with Go's standard library and Ollama as the initial inference backend.
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    C[Client] --> G[Inference Gateway]
-    G --> P[Request Validation]
-    P --> CA{Response Cache}
-    CA -->|HIT| C
-    CA -->|MISS / Bypass| T[Token Admission Control]
-    T --> S[Worker Scheduler]
-    S <--> R[Worker Registry]
-    H[Health Checker] --> R
-    S <-->|At Capacity| Q[Bounded Waiting Queue]
-    S --> W1[Worker 1]
-    S --> W2[Worker 2]
-    S --> W3[Worker N]
-    W1 --> RH[Response Handler]
-    W2 --> RH
-    W3 --> RH
-    RH -->|SSE / JSON| C
-    RH -->|Eligible Response| CA
-    RH --> U[Token Reconciliation]
-```
+<div align="center">
+
+  <img src="./achitecture.png" alt="AI Inference Gateway System Architecture" width="100%" />
+
+</div>``
 
 ## Features
 
