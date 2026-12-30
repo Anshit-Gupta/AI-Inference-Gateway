@@ -1,17 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
-	"log"
-	"net/http"
-	"time"
-
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/cache"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/config"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/gateway"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/metrics"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/ratelimit"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
+	"log"
+	"net/http"
+	"time"
 )
 
 func main() {
@@ -67,6 +67,11 @@ func main() {
 	go registry.HealthCheck()
 	http.HandleFunc("/v1/chat/completions", gw.HandleRequest)
 
+	//metrics
+	http.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(m.Snapshot())
+	})
 	port := fmt.Sprintf(":%d", cfg.Port)
 	err = http.ListenAndServe(port, nil)
 	if err != nil {

@@ -2,13 +2,15 @@ package gateway
 
 import (
 	"crypto/sha256"
+	"log"
+	"mime"
+	"net/http"
+	"time"
+
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/cache"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/metrics"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/ratelimit"
 	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/worker"
-	"log"
-	"mime"
-	"net/http"
 )
 
 type Gateway struct {
@@ -33,6 +35,7 @@ func NewGateway(
 }
 
 func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 
 	//count req
 	g.metrics.TotalRequests.Add(1)
@@ -41,6 +44,9 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	successful := false
 
 	defer func() {
+		elapsed := time.Since(start)
+		g.metrics.TotalLatencyNs.Add(uint64(elapsed.Nanoseconds()))
+
 		if successful {
 			g.metrics.SuccessfulRequests.Add(1)
 		} else {
@@ -82,12 +88,21 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Acquire worker
+
+	acquireStart := time.Now()
 	selectedWorker, ok := g.acquireWorker(w, r, req.Model, prefix)
+	//update metrics
+	g.metrics.TotalAcquireTimeNs.Add(
+		uint64(time.Since(acquireStart).Nanoseconds()),
+	)
+	g.metrics.AcquireAttempts.Add(1)
+
 	if !ok {
 		//since the worker acquring failed we refund the tokens
 		g.limiter.Refund(reservedTokens)
 		return
 	}
+
 	defer g.registry.Release(selectedWorker.ID)
 
 	// Forward request
