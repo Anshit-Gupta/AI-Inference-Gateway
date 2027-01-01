@@ -1,17 +1,16 @@
-
 <div align="center">
 
 # AI Inference Gateway
 
-**One endpoint. Multiple inference workers. Intelligent request scheduling.**
+**One endpoint. Multiple inference workers. Intelligent scheduling.**
 
-A lightweight LLM inference gateway written in Go, featuring model-aware routing, capacity-aware scheduling, token-based admission control, SSE streaming and response caching.
+A lightweight LLM inference gateway built in Go for model-aware routing, capacity-aware scheduling, token-based admission control and cache-aware request placement.
 
 ![Go](https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white)
 ![Ollama](https://img.shields.io/badge/Ollama-111111?style=for-the-badge&logo=ollama&logoColor=white)
 ![API](https://img.shields.io/badge/API-OpenAI_Compatible-10A37F?style=for-the-badge)
 
-[Architecture](#architecture) · [Features](#features) · [Quickstart](#quickstart) · [Benchmarks](#benchmarks) · [Roadmap](#roadmap)
+[Architecture](#architecture) · [Features](#features) · [Quickstart](#quickstart) · [Benchmarks](#benchmarks) · [Observability](#observability)
 
 </div>
 
@@ -19,49 +18,40 @@ A lightweight LLM inference gateway written in Go, featuring model-aware routing
 
 ## Overview
 
-LLM inference workloads have variable token costs, limited compute capacity and long-lived streaming connections.
+AI Inference Gateway provides a unified entry point for multiple LLM inference workers, handling request scheduling, resource allocation, overload protection and response reuse independently of model execution.
 
-AI Inference Gateway sits between clients and inference workers, handling request routing, resource allocation, backpressure and response reuse while leaving model execution to the inference backend.
-
-Built with Go's standard library and Ollama as the initial inference backend.
+Built using Go's standard library, with Ollama as the initial inference backend. Workers communicate over HTTP and can be deployed independently across machines.
 
 ## Architecture
 
 <div align="center">
-  <img src="./architecture.png" alt="AI Inference Gateway System Architecture" width="100%" />
+  <img src="./architecture.png" alt="AI Inference Gateway Architecture" width="100%" />
 </div>
+
 ## Features
 
-### Routing & Scheduling
+| Component | Capabilities |
+| :--- | :--- |
+| **Request Routing** | Model-aware and health-aware routing, least-active-request load balancing |
+| **Scheduling** | Atomic worker acquisition, configurable concurrency limits, automatic worker recovery detection |
+| **Backpressure** | Bounded, event-driven request waiting with timeouts and cancellation |
+| **Token Admission** | Token bucket rate limiting, lazy replenishment, estimated token reservation |
+| **Token Accounting** | Reservation refunds, non-streaming usage reconciliation and token debt accounting |
+| **Response Caching** | SHA-256 request hashing, configurable TTL, bounded storage and expired-first eviction |
+| **Prefix-Aware Routing** | System-prefix affinity, dynamic worker preference and capacity-aware fallback |
+| **Streaming** | Incremental SSE forwarding, explicit flushing and client cancellation propagation |
+| **Observability** | Atomic request counters, cache hit ratios, request and worker acquisition latency |
 
-- Model-aware and health-aware worker selection.
-- Least-active-request load balancing.
-- Atomic worker acquisition with configurable concurrency limits.
-- Periodic health checks and worker recovery detection.
-- Bounded, event-driven waiting with backpressure and cancellation.
+### Cache-Aware Scheduling
 
-### Token-Aware Resource Management
+The gateway implements two complementary optimization strategies:
 
-- Concurrency-safe token bucket with lazy replenishment.
-- Estimated input and maximum output token reservation.
-- Reservation refunds on failed worker acquisition.
-- Actual usage reconciliation and token debt accounting.
+- **Exact response caching:** Reuses previously generated responses, bypassing token reservation, scheduling and inference entirely.
+- **Prefix-aware routing:** Prefers workers that previously processed the same model and system-message prefix, increasing the opportunity for backend KV-cache reuse.
 
-### Exact Response Caching
+Worker health and capacity constraints always take precedence over prefix affinity.
 
-- SHA-256 hashing of complete request bodies.
-- Configurable TTL, capacity and response-size limits.
-- Lazy expiration and expired-first eviction.
-- Concurrency-safe storage with byte-slice isolation.
-- Explicit client opt-in with HIT/MISS response headers.
-- Cache hits bypass token reservation, scheduling and inference.
-
-### HTTP & Streaming
-
-- OpenAI-compatible `/v1/chat/completions` endpoint.
-- Incremental SSE streaming with explicit flushing.
-- Client cancellation propagation through Go contexts.
-- Upstream status and header forwarding.
+Actual KV-cache allocation, retention and reuse remain the responsibility of the inference backend.
 
 ## Quickstart
 
@@ -74,7 +64,7 @@ cd AI-Inference-Gateway
 ollama pull llama3.2:3b
 ```
 
-Ensure Ollama is running and configure `config.json` with your worker URLs, concurrency limits, token budget and cache settings.
+Ensure Ollama is running and configure `config.json` with the worker URL, supported models, concurrency limits, token budget and cache settings.
 
 Start the gateway:
 
@@ -89,6 +79,10 @@ Create `request.json`:
   "model": "llama3.2:3b",
   "messages": [
     {
+      "role": "system",
+      "content": "You are an expert backend engineer."
+    },
+    {
       "role": "user",
       "content": "Explain how databases work."
     }
@@ -98,23 +92,48 @@ Create `request.json`:
 }
 ```
 
-Send a request with caching enabled:
+Send an inference request:
 
 ```bash
-curl -i -H "Content-Type: application/json" -H "X-Cache-Enabled: true" -d "@request.json" http://localhost:8080/v1/chat/completions
+curl -i -H "Content-Type: application/json" -d "@request.json" http://localhost:8080/v1/chat/completions
 ```
 
-The first eligible request returns `X-Cache: MISS`. Repeating the same request before expiration returns `X-Cache: HIT`.
+Enable exact response caching by adding:
+
+```bash
+-H "X-Cache-Enabled: true"
+```
+
+Eligible requests return `X-Cache: MISS` or `X-Cache: HIT`.
 
 For streaming, set `"stream": true` and use `curl -N`.
 
 On Windows PowerShell, use `curl.exe`.
 
+## API
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/v1/chat/completions` | OpenAI-compatible chat completion forwarding |
+| `GET` | `/metrics` | Gateway runtime metrics |
+
+### Local Multi-Worker Deployment
+
+Mock inference workers are included for testing scheduling, concurrency and overload protection without requiring multiple GPUs.
+
+```bash
+go run ./cmd/mockworker -port=:8081 -id=worker-1
+go run ./cmd/mockworker -port=:8082 -id=worker-2
+go run ./cmd/mockworker -port=:8083 -id=worker-3
+```
+
+Run each worker in a separate terminal and register their URLs in `config.json`.
+
 ## Benchmarks
 
-### Scheduling & Backpressure
+### Concurrent Scheduling & Backpressure
 
-Tested with three mock workers, one concurrent request per worker, three-second simulated inference latency, ten waiting slots and a ten-second acquisition timeout.
+**Test configuration:** Three mock workers, concurrency limit of one request per worker, three-second simulated inference latency, ten waiting slots and a ten-second acquisition timeout.
 
 | Concurrent Requests | Completed | Rejected | Total Time |
 | ---: | ---: | ---: | ---: |
@@ -122,22 +141,42 @@ Tested with three mock workers, one concurrent request per worker, three-second 
 | 15 | 12 | 3 | 12.04s |
 | 20 | 12 | 8 | 12.02s |
 
-These results demonstrate scheduling and overload behavior under simulated workloads, not GPU inference throughput. Tests were conducted before token-based admission control was introduced.
+These results demonstrate bounded scheduling and overload protection under simulated inference workloads, prior to the introduction of token-based admission control.
 
-### Response Cache Validation
+### Functional Validation
 
-Tested using Ollama with `llama3.2:3b`.
+| Behaviour | Result |
+| :--- | :--- |
+| Concurrent worker allocation | Passed |
+| Worker capacity enforcement | Passed |
+| Queue saturation and timeout handling | Passed |
+| Token budget enforcement | Passed |
+| Token refunds and usage reconciliation | Passed |
+| Exact response cache HIT/MISS | Passed |
+| Prefix affinity selection | Passed |
+| Unhealthy preferred worker fallback | Passed |
+| Dynamic prefix affinity reassignment | Passed |
 
-| Request | Cache Status | Execution |
-| :--- | :--- | :--- |
-| Initial request | MISS | Inference |
-| Identical request | HIT | Cached response |
-| Identical request | HIT | Cached response |
-| Modified request | MISS | Inference |
+Validated using mock workers and local Ollama inference with `llama3.2:3b`.
 
-Cache hits returned identical completion IDs, timestamps, content and usage metadata without executing inference again.
+GPU inference throughput and KV-cache performance improvements have not yet been benchmarked.
 
-Controlled latency and throughput benchmarks are planned.
+## Observability
+
+The gateway exposes an in-memory JSON metrics endpoint.
+
+```bash
+curl http://localhost:8080/metrics
+```
+
+Available metrics include:
+
+- Total, successful and failed requests.
+- Cache hits, misses and hit ratio.
+- Average end-to-end request latency.
+- Worker acquisition attempts and average acquisition latency.
+
+Metrics are maintained using atomic counters to support concurrent request handling.
 
 ## Project Structure
 
@@ -148,10 +187,11 @@ Controlled latency and throughput benchmarks are planned.
 │   └── mockworker/    # Simulated inference backend
 ├── internal/
 │   ├── cache/         # Response caching and eviction
-│   ├── config/        # Configuration loading
-│   ├── gateway/       # HTTP handling and streaming
-│   ├── ratelimit/     # Token estimation and accounting
-│   └── worker/        # Registry, health and scheduling
+│   ├── config/        # Configuration management
+│   ├── gateway/       # Request handling and streaming
+│   ├── metrics/       # Runtime instrumentation
+│   ├── ratelimit/     # Token admission and accounting
+│   └── worker/        # Registry, scheduling and prefix affinity
 ├── config.json
 └── go.mod
 ```
@@ -163,35 +203,29 @@ go test ./...
 go test -race ./...
 ```
 
-Includes tests for token accounting, concurrent admission, cache expiration, eviction and response ownership.
+## Design Trade-offs
 
-## Current Limitations
-
-- Heuristic token estimation rather than model-specific tokenization.
+- Centralized, in-memory scheduling and resource management.
+- Heuristic token estimation instead of model-specific tokenization.
 - Global token budget and non-FIFO request waiting.
-- No actual usage reconciliation for streaming responses.
-- In-memory exact response cache without tenant isolation.
-- Concurrent identical cache misses may execute independently.
-- KV-cache management remains the responsibility of the inference backend.
+- Exact response caching without tenant isolation.
+- Prefix affinity estimates cache locality rather than inspecting backend KV-cache state.
+- Actual token usage reconciliation is currently limited to non-streaming responses.
+- Request success metrics are based on HTTP status rather than complete stream delivery.
 
-## Roadmap
+## Upcoming
 
-- [x] HTTP forwarding and SSE streaming
-- [x] Model-aware routing and health monitoring
-- [x] Capacity-aware scheduling and backpressure
-- [x] Token-based admission control
-- [x] Token refunds and usage reconciliation
-- [x] Exact response caching
-- [ ] Prefix-aware worker routing
-- [ ] Observability and inference metrics
-- [ ] Controlled latency, TTFT and throughput benchmarks
+- Inference-specific metrics: TTFT and token throughput.
+- Controlled latency and throughput benchmarks.
+- Docker Compose deployment.
+- Prometheus and Grafana integration.
 
 ---
 
 <div align="center">
 
-**Inference Routing · Resource Management · LLM Serving Infrastructure**
+**Inference Routing · Resource Scheduling · LLM Serving Infrastructure**
 
-`Go` · `Distributed Systems` · `AI Infrastructure`
+`Go` · `Backend Engineering` · `AI Infrastructure`
 
 </div>
