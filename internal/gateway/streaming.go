@@ -3,13 +3,26 @@
 package gateway
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+
 	"io"
 	"log"
 	"mime"
 	"net/http"
+	"time"
 )
 
-func writeResponse(w http.ResponseWriter, resp *http.Response) ([]byte, int, bool) { //response body for caching
+type StreamChunk struct {
+	Choices []struct {
+		Delta struct {
+			Content string `json:"content"`
+		} `json:"delta"`
+	} `json:"choices"`
+}
+
+func (g *Gateway) writeResponse(w http.ResponseWriter, resp *http.Response, start time.Time) ([]byte, int, bool) { //response body for caching
 
 	contentType := resp.Header.Get("Content-Type")
 	mediaType, _, _ := mime.ParseMediaType(contentType)
@@ -21,7 +34,7 @@ func writeResponse(w http.ResponseWriter, resp *http.Response) ([]byte, int, boo
 		copyHeaders(w.Header(), resp.Header)
 		w.WriteHeader(resp.StatusCode)
 
-		streamResponse(w, resp.Body)
+		g.streamResponse(w, resp.Body, start)
 
 		return nil, 0, false
 	}
@@ -51,7 +64,7 @@ func writeResponse(w http.ResponseWriter, resp *http.Response) ([]byte, int, boo
 	return body, actualTokens, true
 }
 
-func streamResponse(w http.ResponseWriter, body io.Reader) {
+func (g *Gateway) streamResponse(w http.ResponseWriter, body io.Reader, start time.Time) {
 	flusher, ok := w.(http.Flusher)
 
 	if !ok {
@@ -61,13 +74,23 @@ func streamResponse(w http.ResponseWriter, body io.Reader) {
 		return
 	}
 
-	buffer := make([]byte, 4096)
+	reader := bufio.NewReader(body)
+	firstTokenReceived := false
 
 	for {
-		n, err := body.Read(buffer)
+		line, err := reader.ReadBytes('\n')
 
-		if n > 0 {
-			if _, writeErr := w.Write(buffer[:n]); writeErr != nil {
+		if !firstTokenReceived && hasGeneratedContent(line) {
+			elapsed := time.Since(start)
+
+			g.metrics.TotalTTFTNs.Add(uint64(elapsed.Nanoseconds()))
+			g.metrics.TTFTSamples.Add(1)
+
+			firstTokenReceived = true
+		}
+
+		if len(line) > 0 {
+			if _, writeErr := w.Write(line); writeErr != nil {
 				log.Printf("Error writing stream: %v", writeErr)
 				return
 			}
@@ -82,4 +105,28 @@ func streamResponse(w http.ResponseWriter, body io.Reader) {
 			return
 		}
 	}
+}
+
+func hasGeneratedContent(line []byte) bool {
+	if !bytes.HasPrefix(line, []byte("data:")) {
+		return false
+	}
+
+	payload := bytes.TrimSpace(
+		bytes.TrimPrefix(line, []byte("data:")),
+	)
+
+	var chunk StreamChunk
+
+	if err := json.Unmarshal(payload, &chunk); err != nil {
+		return false
+	}
+
+	for _, choice := range chunk.Choices {
+		if choice.Delta.Content != "" {
+			return true
+		}
+	}
+
+	return false
 }

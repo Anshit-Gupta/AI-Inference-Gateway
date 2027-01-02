@@ -21,7 +21,8 @@ func main() {
 		log.Fatalf("Error reading config file %q", err)
 	}
 
-	registry := worker.NewRegistry()
+	m := metrics.NewMetrics()
+	registry := worker.NewRegistry(m)
 
 	for _, w := range cfg.Workers {
 		var newWorker worker.Worker
@@ -61,7 +62,6 @@ func main() {
 		}
 	}
 
-	m := metrics.NewMetrics()
 	gw := gateway.NewGateway(registry, limiter, responseCache, m)
 
 	go registry.HealthCheck()
@@ -70,7 +70,13 @@ func main() {
 	//metrics
 	http.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(m.Snapshot())
+
+		response := map[string]any{
+			"gateway": m.Snapshot(),
+			"workers": registry.Snapshot(),
+		}
+
+		json.NewEncoder(w).Encode(response)
 	})
 	port := fmt.Sprintf(":%d", cfg.Port)
 	err = http.ListenAndServe(port, nil)

@@ -3,6 +3,7 @@ package worker
 import (
 	"errors"
 	"fmt"
+	"github.com/Anshit-Gupta/AI-Inference-Gateway/internal/metrics"
 	"log"
 	"slices"
 	"sync"
@@ -17,6 +18,14 @@ type Worker struct {
 	Capacity       int
 }
 
+type WorkerSnapshot struct {
+	ID             string  `json:"id"`
+	Healthy        bool    `json:"healthy"`
+	ActiveRequests int     `json:"activerequests"`
+	Capacity       int     `json:"capacity"`
+	Utilization    float64 `json:"utilization"`
+}
+
 type Registry struct {
 	workers         map[string]*Worker //pointer to the worker and not the worker itslef
 	mu              sync.RWMutex       //each registry should have it's own mutex
@@ -24,15 +33,18 @@ type Registry struct {
 	waitingRequests int
 	maxWaiting      int
 	prefixMap       map[[32]byte]string
+	metrics         *metrics.Metrics
 }
 
-func NewRegistry() *Registry {
+func NewRegistry(m *metrics.Metrics) *Registry {
 	workerMap := make(map[string]*Worker) //!!!!!!!!
+
 	return &Registry{
 		workers:    workerMap,
 		notify:     make(chan struct{}),
 		maxWaiting: 10,
 		prefixMap:  make(map[[32]byte]string),
+		metrics:    m,
 	}
 }
 
@@ -87,6 +99,7 @@ func (r *Registry) Next(model string, prefixKey *[32]byte) (*Worker, <-chan stru
 				w.ActiveRequests++
 				log.Printf("[ACQUIRE] %s | Active: %d | Prefix affinity",
 					w.ID, w.ActiveRequests)
+				r.metrics.PrefixAffinityHits.Add(1)
 				return w, nil, nil
 			}
 
@@ -148,4 +161,31 @@ func (r *Registry) Release(id string) {
 			worker.ID, worker.ActiveRequests)
 	}
 
+}
+
+// worker metrics
+func (r *Registry) Snapshot() []WorkerSnapshot {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	workersnap := make([]WorkerSnapshot, 0, len(r.workers))
+
+	for _, worker := range r.workers {
+		var utilization float64
+
+		if worker.Capacity > 0 {
+			utilization = float64(worker.ActiveRequests) /
+				float64(worker.Capacity) * 100
+		}
+
+		workersnap = append(workersnap, WorkerSnapshot{
+			ID:             worker.ID,
+			Healthy:        worker.Healthy,
+			ActiveRequests: worker.ActiveRequests,
+			Capacity:       worker.Capacity,
+			Utilization:    utilization,
+		})
+	}
+
+	return workersnap
 }

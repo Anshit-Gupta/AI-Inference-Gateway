@@ -115,7 +115,7 @@ func (g *Gateway) HandleRequest(w http.ResponseWriter, r *http.Request) {
 	defer resp.Body.Close()
 
 	// Return response and obtain actual usage
-	responseBody, actualTokens, hasUsage := writeResponse(w, resp)
+	responseBody, actualTokens, hasUsage := g.writeResponse(w, resp, start)
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		successful = true

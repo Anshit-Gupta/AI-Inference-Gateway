@@ -15,6 +15,8 @@ type Metrics struct {
 	TotalLatencyNs     atomic.Uint64
 	TotalAcquireTimeNs atomic.Uint64
 	AcquireAttempts    atomic.Uint64
+	TotalTTFTNs        atomic.Uint64
+	TTFTSamples        atomic.Uint64
 }
 
 // represents readable metric values that we can return as JSON.
@@ -27,6 +29,8 @@ type Snapshot struct {
 	PrefixAffinityHits uint64 `json:"prefix_affinity_hits"`
 	AcquireAttempts    uint64 `json:"acquire_attempts"`
 
+	TTFTSamples          uint64  `json:"ttft_samples"`
+	AverageTTFTMs        float64 `json:"average_ttft_ms"`
 	CacheHitRatio        float64 `json:"cache_hit_ratio"`
 	AverageLatencyMs     float64 `json:"average_latency_ms"`
 	AverageAcquisitionMs float64 `json:"average_acquisition_ms"`
@@ -45,6 +49,7 @@ func (m *Metrics) Snapshot() Snapshot {
 		CacheMisses:        m.CacheMisses.Load(),
 		PrefixAffinityHits: m.PrefixAffinityHits.Load(),
 		AcquireAttempts:    m.AcquireAttempts.Load(),
+		TTFTSamples:        m.TTFTSamples.Load(),
 	}
 
 	// Cache hit ratio
@@ -66,6 +71,12 @@ func (m *Metrics) Snapshot() Snapshot {
 	if s.AcquireAttempts > 0 {
 		s.AverageAcquisitionMs = float64(m.TotalAcquireTimeNs.Load()) /
 			float64(s.AcquireAttempts) / 1e6
+	}
+
+	//time to first token
+
+	if s.TTFTSamples > 0 {
+		s.AverageTTFTMs = float64(m.TotalTTFTNs.Load()) / float64(m.TTFTSamples.Load()) / 1e6
 	}
 
 	return s
